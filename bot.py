@@ -1,3 +1,4 @@
+# bot.py
 import os
 import sqlite3
 import threading
@@ -9,7 +10,6 @@ import uvicorn
 # --- CONFIGURATION DE L'API WEB (POUR LE SCRIPT DE JEU) ---
 app = FastAPI()
 
-# Le script protégé final qui sera envoyé au jeu si la clé est valide
 SECRET_SCRIPT = '''
 print("Script exécuté avec succès via ton système maison !")
 -- Mets ton vrai code de script ici --
@@ -18,7 +18,6 @@ print("Script exécuté avec succès via ton système maison !")
 def get_db():
     return sqlite3.connect("database.db", check_same_thread=False)
 
-# Initialisation de la base de données
 def init_db():
     conn = get_db()
     cursor = conn.cursor()
@@ -35,7 +34,6 @@ def init_db():
 
 init_db()
 
-# Route Web API (Ton script Lua appellera cette URL)
 @app.get("/api/get-script")
 def api_get_script(key: str = Query(...), hwid: str = Query(...)):
     conn = get_db()
@@ -54,7 +52,6 @@ def api_get_script(key: str = Query(...), hwid: str = Query(...)):
         conn.close()
         return {"success": False, "message": "Cette clé n'a pas encore été activée sur Discord."}
         
-    # Vérification et verrouillage du HWID (Anti-leak)
     if db_hwid is None:
         cursor.execute("UPDATE keys SET hwid = ? WHERE key = ?", (hwid, key))
         conn.commit()
@@ -71,7 +68,8 @@ def run_fastapi():
 
 
 # --- CONFIGURATION DU BOT DISCORD ---
-intents = discord.Intents.all()
+intents = discord.Intents.default()
+intents.message_content = True
 bot = commands.Bot(command_prefix='/', intents=intents)
 M_COLOR = discord.Color.from_rgb(244, 197, 56)
 
@@ -159,15 +157,12 @@ async def genkey(interaction: discord.Interaction, key_name: str):
         await interaction.response.send_message("❌ Cette clé existe déjà.", ephemeral=True)
 
 
-# --- LANCEMENT SIMULTANÉ (WEB API + BOT DISCORD) ---
 if __name__ == "__main__":
-    # Lance l'API Web en arrière-plan
     threading.Thread(target=run_fastapi, daemon=True).start()
     
-    # Lance le bot Discord en principal
     TOKEN = os.getenv("TOKEN")
     if TOKEN:
         bot.run(TOKEN)
     else:
         print("Erreur : Le Token Discord est manquant dans les variables d'environnement.")
-  
+        
